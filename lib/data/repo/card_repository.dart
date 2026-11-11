@@ -23,6 +23,10 @@ class CardSummary {
   final String? imageSmall;
   final String? imageNormal;
 
+  /// The shown print's set code and collector number; null if it has none.
+  final String? setCode;
+  final String? collectorNumber;
+
   const CardSummary({
     required this.oracleId,
     this.printId,
@@ -32,6 +36,8 @@ class CardSummary {
     required this.typeLine,
     required this.imageSmall,
     required this.imageNormal,
+    this.setCode,
+    this.collectorNumber,
   });
 }
 
@@ -133,7 +139,7 @@ class CardRepository {
   static const _summaryColumns =
       'cards.oracle_id, cards.name, cards.mana_cost, cards.type_line, '
       'p.id AS print_id, p.id IS cards.preferred_print_id AS is_preferred, '
-      'p.image_uri_small, p.image_uri_normal';
+      'p.image_uri_small, p.image_uri_normal, p.set_code, p.collector_number';
 
   static CardSummary _summary(QueryRow r) => CardSummary(
     oracleId: r.data['oracle_id'] as String,
@@ -144,6 +150,8 @@ class CardRepository {
     typeLine: r.data['type_line'] as String,
     imageSmall: r.data['image_uri_small'] as String?,
     imageNormal: r.data['image_uri_normal'] as String?,
+    setCode: r.data['set_code'] as String?,
+    collectorNumber: r.data['collector_number'] as String?,
   );
 
   /// One page of matching cards. Kept separate from [count] so the UI can

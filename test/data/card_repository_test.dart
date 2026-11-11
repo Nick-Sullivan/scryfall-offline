@@ -155,6 +155,8 @@ void main() {
         [boltM10, preferred, preferred],
       );
       expect(result.first.$2.isPreferredPrint, isFalse);
+      expect(result.first.$2.setCode, 'm10');
+      expect(result.first.$2.collectorNumber, '146');
       expect(result.map((e) => e.$1.printId), [
         boltM10,
         null,
