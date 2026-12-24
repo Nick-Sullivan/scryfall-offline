@@ -42,6 +42,7 @@ android {
         targetSdk = 36
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["appLabel"] = "Offline MTG Card Search"
     }
 
     signingConfigs {
@@ -62,6 +63,19 @@ android {
             } else {
                 signingConfigs.getByName("debug")
             }
+        }
+    }
+}
+
+// A separate app, so a local build installs next to the Play one instead of
+// failing on the signing key (or needing an uninstall that would delete the
+// saved cards). Not an applicationIdSuffix: Flutter copies the "profile" build
+// type into its plugins, which are libraries and can't have one.
+androidComponents {
+    onVariants { variant ->
+        if (variant.buildType != "release") {
+            variant.applicationId.set("com.nicksullivan.scryfall_app.dev")
+            variant.manifestPlaceholders.put("appLabel", "Offline MTG Card Search (dev)")
         }
     }
 }

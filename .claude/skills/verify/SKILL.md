@@ -16,16 +16,19 @@ flutter run -d emulator-5554 --debug     # debug build enables run-as
 ```
 
 adb lives at `%LOCALAPPDATA%\Android\Sdk\platform-tools\adb.exe` (not on PATH).
-Package id: `com.nicksullivan.scryfall_app`.
+Package id: `com.nicksullivan.scryfall_app.dev` (local builds). Without `.dev` it is
+the Play app, which may be installed alongside: leave that one alone.
 
 An emulator is usually already running. Check `adb devices` via that full
 path before launching one, and never conclude "no emulator" from a bare `adb`
 or from `flutter emulators`.
 
-Install a build with `flutter build apk --debug` then
+Install a build with `mise run build-dev` then
 `adb install -r build/app/outputs/flutter-apk/app-debug.apk`; `-r` keeps app
 data, so this is also how to test upgrading from an older build (build the old
 commit in a `git worktree`, install it, then install the new APK over it).
+Commits from before `mise.toml` existed build without the `.dev` suffix, so they
+install as a different app and can't be upgraded this way.
 
 ## Seed a small database (skip the ~250MB onboarding sync)
 
@@ -37,8 +40,8 @@ Build a 16-card DB from test fixtures with a throwaway env-guarded test
 
 ```
 adb push out.db /data/local/tmp/x.db
-adb shell "run-as com.nicksullivan.scryfall_app sh -c 'rm -f files/db/scryfall.db-shm files/db/scryfall.db-wal; cp /data/local/tmp/x.db files/db/scryfall.db'"
-adb shell am force-stop com.nicksullivan.scryfall_app && adb shell am start -n com.nicksullivan.scryfall_app/.MainActivity
+adb shell "run-as com.nicksullivan.scryfall_app.dev sh -c 'rm -f files/db/scryfall.db-shm files/db/scryfall.db-wal; cp /data/local/tmp/x.db files/db/scryfall.db'"
+adb shell am force-stop com.nicksullivan.scryfall_app.dev && adb shell am start -n com.nicksullivan.scryfall_app.dev/com.nicksullivan.scryfall_app.MainActivity
 ```
 
 Always delete `-wal`/`-shm` when swapping the DB file, and copy them back

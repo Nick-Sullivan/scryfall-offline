@@ -32,13 +32,14 @@ completely offline. Card images load from Scryfall's CDN and stay cached.
 ## Development
 
 ```sh
-flutter pub get
+mise install                  # Flutter and Java, at the versions in mise.toml
+mise run check                # format, analyze and test, as CI does
 dart run build_runner build   # after changing lib/data/db/tables.dart
-flutter test                  # pure-VM tests: ingest, parser, compiler, sync
 flutter run                   # needs a device/emulator
+mise run push-to-phone        # install the .dev app, next to the Play one
 ```
 
-Desktop `flutter test` needs a SQLite library with FTS5:
+Desktop tests need a SQLite library with FTS5:
 
 - **Windows**: download the x64 DLL zip from sqlite.org/download.html and
   unzip to `tools/sqlite3/sqlite3.dll` (gitignored).
@@ -49,9 +50,10 @@ Scryfall API (rarely needed; assertions pin to the fetched cards).
 
 ## Releasing to Google Play
 
-Tag → GitHub Actions builds a signed bundle → Play **internal testing** track
-(`.github/workflows/release.yml`). Promote to production manually in Play
-Console.
+Push to main → GitHub Actions builds a signed bundle → Play **internal testing**
+track (`.github/workflows/release.yml`). Promote that build to production in
+Play Console. Version numbers are automatic. To roll back, revert the commit on
+main. See `docs/deployment-rules.md`.
 
 One-time setup:
 
@@ -65,8 +67,7 @@ One-time setup:
    `com.nicksullivan.scryfall_app`), enroll in Play App Signing, complete the
    store listing / data-safety / content-rating forms, and upload the **first**
    AAB manually through the Console UI (Play requires it; build one locally
-   with `flutter build appbundle` + a local `android/key.properties`).
-4. Thereafter: `git tag v0.1.0 && git push --tags`.
+   with `mise run build-release` + a local `android/key.properties`).
 
 Local release builds: create `android/key.properties` (gitignored):
 
