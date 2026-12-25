@@ -829,6 +829,7 @@ class SqlCompiler {
       'cmc' || 'mv' => 'cards.cmc ${dir(true)}, cards.name COLLATE NOCASE ASC',
       'released' || 'date' =>
         'cards.released_at_first ${dir(false)}, cards.name COLLATE NOCASE ASC',
+      'spoiled' => _revealOrder(dir(false)),
       'edhrec' =>
         'cards.edhrec_rank IS NULL, cards.edhrec_rank ${dir(true)}, '
             'cards.name COLLATE NOCASE ASC',
@@ -855,6 +856,12 @@ class SqlCompiler {
     };
   }
 
+  /// Only recent cards have a rank. SQLite sorts NULL lowest, so the rest
+  /// count as revealed earlier, among themselves by release date.
+  static String _revealOrder(String dir) =>
+      'cards.reveal_rank $dir, cards.released_at_first $dir, '
+      'cards.name COLLATE NOCASE ASC';
+
   /// [_orderBy] for prints mode: print-level sorts use the row's own print,
   /// and a card's printings stay together, newest first (p.id keeps paging
   /// stable).
@@ -866,6 +873,7 @@ class SqlCompiler {
       'name' => 'cards.name COLLATE NOCASE ${dir(true)}',
       'cmc' || 'mv' => 'cards.cmc ${dir(true)}, $name',
       'released' || 'date' => 'p.released_at ${dir(false)}, $name',
+      'spoiled' => _revealOrder(dir(false)),
       'edhrec' =>
         'cards.edhrec_rank IS NULL, cards.edhrec_rank ${dir(true)}, $name',
       'rarity' => 'p.rarity ${dir(false)}, $name',

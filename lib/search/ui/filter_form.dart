@@ -10,6 +10,7 @@ const _sortLabels = {
   'name': 'Name',
   'cmc': 'Mana value',
   'released': 'Release date',
+  'spoiled': 'Reveal date',
   'set': 'Set',
   'edhrec': 'EDHREC rank',
   'rarity': 'Rarity',

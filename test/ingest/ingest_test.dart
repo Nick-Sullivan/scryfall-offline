@@ -163,6 +163,13 @@ void main() {
     expect(bolt.data['released_at_first'], earliest);
   });
 
+  test('no reveal order leaves every card unranked', () async {
+    expect(
+      await count('SELECT COUNT(*) FROM cards WHERE reveal_rank IS NOT NULL'),
+      0,
+    );
+  });
+
   test('FTS trigram indexes answer substring queries', () async {
     // Name substring via face_name_fts.
     expect(

@@ -10,7 +10,8 @@ import 'tables.dart';
 part 'database.g.dart';
 
 /// 2: print_art (illustrations per print, for art tags).
-const int schemaVersionValue = 2;
+/// 3: cards.reveal_rank (for order:spoiled).
+const int schemaVersionValue = 3;
 
 @DriftDatabase(tables: [Cards, Faces, Prints, PrintArt, Rulings, Meta])
 class AppDatabase extends _$AppDatabase {
@@ -80,9 +81,10 @@ class AppDatabase extends _$AppDatabase {
       await createSearchArtifacts();
     },
     onUpgrade: (m, from, to) async {
-      // Starts empty and fills on the next card-data update, which
-      // updateCheckProvider offers for databases built before v2.
+      // These start empty and fill on the next card-data update, which
+      // updateCheckProvider offers for databases built by an older version.
       if (from < 2) await m.createTable(printArt);
+      if (from < 3) await m.addColumn(cards, cards.revealRank);
       await createSearchArtifacts();
     },
   );

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'dart:isolate';
 
@@ -40,6 +41,15 @@ void main() {
       'rulings.jsonl.gz',
     );
 
+    final fixture = [
+      for (final line in File(
+        'test/fixtures/cards_fixture.jsonl',
+      ).readAsLinesSync())
+        if (line.trim().isNotEmpty) jsonDecode(line) as Map<String, dynamic>,
+    ];
+    String oracleId(String name) =>
+        fixture.firstWhere((c) => c['name'] == name)['oracle_id'] as String;
+
     final port = ReceivePort();
     final done = Completer<Map>();
     final phases = <String>[];
@@ -61,6 +71,8 @@ void main() {
         rulingsGzip: true,
         bulkUpdatedAt: '2026-07-03T00:00:00Z',
         setsCardTotal: 12345,
+        // Sol Ring, an id not in the data, Lightning Bolt.
+        revealOrder: [oracleId('Sol Ring'), 'gone', oracleId('Lightning Bolt')],
         sqliteOverridePath: Platform.isWindows ? dllPath : null,
       ),
     );
@@ -96,6 +108,16 @@ void main() {
         .customSelect("SELECT value FROM meta WHERE key = 'setsCardTotal'")
         .getSingle();
     expect(setsTotal.data['value'], '12345');
+    final ranked = await db
+        .customSelect(
+          'SELECT name, reveal_rank FROM cards '
+          'WHERE reveal_rank IS NOT NULL ORDER BY reveal_rank DESC',
+        )
+        .get();
+    expect(
+      [for (final r in ranked) (r.data['name'], r.data['reveal_rank'])],
+      [('Sol Ring', 3), ('Lightning Bolt', 1)],
+    );
     await db.close();
   });
 

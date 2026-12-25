@@ -20,6 +20,10 @@ class Cards extends Table {
   TextColumn get preferredPrintId => text().nullable()();
   RealColumn get releasedAtFirst => real()(); // julian day of earliest print
 
+  /// Position in Scryfall's reveal order, higher = revealed later. Null for
+  /// cards older than what the sync ranks (see BulkApi.fetchRevealOrder).
+  IntColumn get revealRank => integer().nullable()();
+
   @override
   Set<Column> get primaryKey => {oracleId};
 }

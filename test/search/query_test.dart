@@ -5,6 +5,7 @@ import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:scryfall_app/core/errors.dart';
 import 'package:scryfall_app/data/db/database.dart';
+import 'package:scryfall_app/data/repo/card_repository.dart';
 import 'package:scryfall_app/data/sync/bulk_line_decoder.dart';
 import 'package:scryfall_app/data/sync/ingestor.dart';
 import 'package:scryfall_app/search/compiler/sql_compiler.dart';
@@ -210,6 +211,46 @@ void main() {
         // lands mid-list there rather than at the top.
         final byRelease = await search('order:released direction:desc');
         expect(byRelease.first, isNot('Lightning Bolt'));
+      },
+    );
+
+    test(
+      'order:spoiled leads with ranked cards, then falls back to release',
+      () async {
+        final byRelease = await search('order:released');
+        Future<void> rank(String name, int? rank) => db.customStatement(
+          'UPDATE cards SET reveal_rank = ? WHERE name = ?',
+          [rank, name],
+        );
+        // Ranked against their release order: Black Lotus is the oldest card.
+        await rank('Black Lotus', 2);
+        await rank('Sol Ring', 1);
+        addTearDown(() async {
+          await rank('Black Lotus', null);
+          await rank('Sol Ring', null);
+        });
+        final rest = [
+          for (final n in byRelease)
+            if (n != 'Black Lotus' && n != 'Sol Ring') n,
+        ];
+        expect(await search('order:spoiled'), [
+          'Black Lotus',
+          'Sol Ring',
+          ...rest,
+        ]);
+
+        final asc = await search('order:spoiled direction:asc');
+        expect(asc.sublist(asc.length - 2), ['Sol Ring', 'Black Lotus']);
+
+        final prints = SqlCompiler.compile(
+          ScryfallQueryParser.parse('order:spoiled unique:prints'),
+        );
+        final rows = await CardRepository(
+          db,
+        ).searchRows(prints, limit: 100, offset: 0);
+        expect(rows, hasLength(17));
+        expect(rows.first.name, 'Black Lotus');
+        expect(rows[1].name, 'Sol Ring');
       },
     );
 

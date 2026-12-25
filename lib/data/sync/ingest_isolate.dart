@@ -20,6 +20,9 @@ class IngestRequest {
   final String? rulingsUpdatedAt;
   final int? setsCardTotal;
 
+  /// Oracle ids, newest reveal first; empty when it couldn't be fetched.
+  final List<String> revealOrder;
+
   /// Desktop-only: sqlite library to load in this isolate (overrides are
   /// per-isolate). Null on mobile, where the bundled library resolves.
   final String? sqliteOverridePath;
@@ -34,6 +37,7 @@ class IngestRequest {
     this.bulkUpdatedAt,
     this.rulingsUpdatedAt,
     this.setsCardTotal,
+    this.revealOrder = const [],
     this.sqliteOverridePath,
   });
 }
@@ -80,6 +84,7 @@ Future<void> ingestIsolateMain(IngestRequest req) async {
       bulkUpdatedAt: req.bulkUpdatedAt,
       rulingsUpdatedAt: req.rulingsUpdatedAt,
       setsCardTotal: req.setsCardTotal,
+      revealOrder: req.revealOrder,
     );
     await db.close();
     db = null;

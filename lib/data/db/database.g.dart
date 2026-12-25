@@ -179,6 +179,17 @@ class $CardsTable extends Cards with TableInfo<$CardsTable, Card> {
     type: DriftSqlType.double,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _revealRankMeta = const VerificationMeta(
+    'revealRank',
+  );
+  @override
+  late final GeneratedColumn<int> revealRank = GeneratedColumn<int>(
+    'reveal_rank',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     oracleId,
@@ -197,6 +208,7 @@ class $CardsTable extends Cards with TableInfo<$CardsTable, Card> {
     legalities,
     preferredPrintId,
     releasedAtFirst,
+    revealRank,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -347,6 +359,12 @@ class $CardsTable extends Cards with TableInfo<$CardsTable, Card> {
     } else if (isInserting) {
       context.missing(_releasedAtFirstMeta);
     }
+    if (data.containsKey('reveal_rank')) {
+      context.handle(
+        _revealRankMeta,
+        revealRank.isAcceptableOrUnknown(data['reveal_rank']!, _revealRankMeta),
+      );
+    }
     return context;
   }
 
@@ -420,6 +438,10 @@ class $CardsTable extends Cards with TableInfo<$CardsTable, Card> {
         DriftSqlType.double,
         data['${effectivePrefix}released_at_first'],
       )!,
+      revealRank: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reveal_rank'],
+      ),
     );
   }
 
@@ -446,6 +468,10 @@ class Card extends DataClass implements Insertable<Card> {
   final int legalities;
   final String? preferredPrintId;
   final double releasedAtFirst;
+
+  /// Position in Scryfall's reveal order, higher = revealed later. Null for
+  /// cards older than what the sync ranks (see BulkApi.fetchRevealOrder).
+  final int? revealRank;
   const Card({
     required this.oracleId,
     required this.name,
@@ -463,6 +489,7 @@ class Card extends DataClass implements Insertable<Card> {
     required this.legalities,
     this.preferredPrintId,
     required this.releasedAtFirst,
+    this.revealRank,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -489,6 +516,9 @@ class Card extends DataClass implements Insertable<Card> {
       map['preferred_print_id'] = Variable<String>(preferredPrintId);
     }
     map['released_at_first'] = Variable<double>(releasedAtFirst);
+    if (!nullToAbsent || revealRank != null) {
+      map['reveal_rank'] = Variable<int>(revealRank);
+    }
     return map;
   }
 
@@ -516,6 +546,9 @@ class Card extends DataClass implements Insertable<Card> {
           ? const Value.absent()
           : Value(preferredPrintId),
       releasedAtFirst: Value(releasedAtFirst),
+      revealRank: revealRank == null && nullToAbsent
+          ? const Value.absent()
+          : Value(revealRank),
     );
   }
 
@@ -541,6 +574,7 @@ class Card extends DataClass implements Insertable<Card> {
       legalities: serializer.fromJson<int>(json['legalities']),
       preferredPrintId: serializer.fromJson<String?>(json['preferredPrintId']),
       releasedAtFirst: serializer.fromJson<double>(json['releasedAtFirst']),
+      revealRank: serializer.fromJson<int?>(json['revealRank']),
     );
   }
   @override
@@ -563,6 +597,7 @@ class Card extends DataClass implements Insertable<Card> {
       'legalities': serializer.toJson<int>(legalities),
       'preferredPrintId': serializer.toJson<String?>(preferredPrintId),
       'releasedAtFirst': serializer.toJson<double>(releasedAtFirst),
+      'revealRank': serializer.toJson<int?>(revealRank),
     };
   }
 
@@ -583,6 +618,7 @@ class Card extends DataClass implements Insertable<Card> {
     int? legalities,
     Value<String?> preferredPrintId = const Value.absent(),
     double? releasedAtFirst,
+    Value<int?> revealRank = const Value.absent(),
   }) => Card(
     oracleId: oracleId ?? this.oracleId,
     name: name ?? this.name,
@@ -602,6 +638,7 @@ class Card extends DataClass implements Insertable<Card> {
         ? preferredPrintId.value
         : this.preferredPrintId,
     releasedAtFirst: releasedAtFirst ?? this.releasedAtFirst,
+    revealRank: revealRank.present ? revealRank.value : this.revealRank,
   );
   Card copyWithCompanion(CardsCompanion data) {
     return Card(
@@ -637,6 +674,9 @@ class Card extends DataClass implements Insertable<Card> {
       releasedAtFirst: data.releasedAtFirst.present
           ? data.releasedAtFirst.value
           : this.releasedAtFirst,
+      revealRank: data.revealRank.present
+          ? data.revealRank.value
+          : this.revealRank,
     );
   }
 
@@ -658,7 +698,8 @@ class Card extends DataClass implements Insertable<Card> {
           ..write('layout: $layout, ')
           ..write('legalities: $legalities, ')
           ..write('preferredPrintId: $preferredPrintId, ')
-          ..write('releasedAtFirst: $releasedAtFirst')
+          ..write('releasedAtFirst: $releasedAtFirst, ')
+          ..write('revealRank: $revealRank')
           ..write(')'))
         .toString();
   }
@@ -681,6 +722,7 @@ class Card extends DataClass implements Insertable<Card> {
     legalities,
     preferredPrintId,
     releasedAtFirst,
+    revealRank,
   );
   @override
   bool operator ==(Object other) =>
@@ -701,7 +743,8 @@ class Card extends DataClass implements Insertable<Card> {
           other.layout == this.layout &&
           other.legalities == this.legalities &&
           other.preferredPrintId == this.preferredPrintId &&
-          other.releasedAtFirst == this.releasedAtFirst);
+          other.releasedAtFirst == this.releasedAtFirst &&
+          other.revealRank == this.revealRank);
 }
 
 class CardsCompanion extends UpdateCompanion<Card> {
@@ -721,6 +764,7 @@ class CardsCompanion extends UpdateCompanion<Card> {
   final Value<int> legalities;
   final Value<String?> preferredPrintId;
   final Value<double> releasedAtFirst;
+  final Value<int?> revealRank;
   final Value<int> rowid;
   const CardsCompanion({
     this.oracleId = const Value.absent(),
@@ -739,6 +783,7 @@ class CardsCompanion extends UpdateCompanion<Card> {
     this.legalities = const Value.absent(),
     this.preferredPrintId = const Value.absent(),
     this.releasedAtFirst = const Value.absent(),
+    this.revealRank = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   CardsCompanion.insert({
@@ -758,6 +803,7 @@ class CardsCompanion extends UpdateCompanion<Card> {
     required int legalities,
     this.preferredPrintId = const Value.absent(),
     required double releasedAtFirst,
+    this.revealRank = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : oracleId = Value(oracleId),
        name = Value(name),
@@ -789,6 +835,7 @@ class CardsCompanion extends UpdateCompanion<Card> {
     Expression<int>? legalities,
     Expression<String>? preferredPrintId,
     Expression<double>? releasedAtFirst,
+    Expression<int>? revealRank,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -808,6 +855,7 @@ class CardsCompanion extends UpdateCompanion<Card> {
       if (legalities != null) 'legalities': legalities,
       if (preferredPrintId != null) 'preferred_print_id': preferredPrintId,
       if (releasedAtFirst != null) 'released_at_first': releasedAtFirst,
+      if (revealRank != null) 'reveal_rank': revealRank,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -829,6 +877,7 @@ class CardsCompanion extends UpdateCompanion<Card> {
     Value<int>? legalities,
     Value<String?>? preferredPrintId,
     Value<double>? releasedAtFirst,
+    Value<int?>? revealRank,
     Value<int>? rowid,
   }) {
     return CardsCompanion(
@@ -848,6 +897,7 @@ class CardsCompanion extends UpdateCompanion<Card> {
       legalities: legalities ?? this.legalities,
       preferredPrintId: preferredPrintId ?? this.preferredPrintId,
       releasedAtFirst: releasedAtFirst ?? this.releasedAtFirst,
+      revealRank: revealRank ?? this.revealRank,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -903,6 +953,9 @@ class CardsCompanion extends UpdateCompanion<Card> {
     if (releasedAtFirst.present) {
       map['released_at_first'] = Variable<double>(releasedAtFirst.value);
     }
+    if (revealRank.present) {
+      map['reveal_rank'] = Variable<int>(revealRank.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -928,6 +981,7 @@ class CardsCompanion extends UpdateCompanion<Card> {
           ..write('legalities: $legalities, ')
           ..write('preferredPrintId: $preferredPrintId, ')
           ..write('releasedAtFirst: $releasedAtFirst, ')
+          ..write('revealRank: $revealRank, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -3572,6 +3626,7 @@ typedef $$CardsTableCreateCompanionBuilder =
       required int legalities,
       Value<String?> preferredPrintId,
       required double releasedAtFirst,
+      Value<int?> revealRank,
       Value<int> rowid,
     });
 typedef $$CardsTableUpdateCompanionBuilder =
@@ -3592,6 +3647,7 @@ typedef $$CardsTableUpdateCompanionBuilder =
       Value<int> legalities,
       Value<String?> preferredPrintId,
       Value<double> releasedAtFirst,
+      Value<int?> revealRank,
       Value<int> rowid,
     });
 
@@ -3680,6 +3736,11 @@ class $$CardsTableFilterComposer extends Composer<_$AppDatabase, $CardsTable> {
 
   ColumnFilters<double> get releasedAtFirst => $composableBuilder(
     column: $table.releasedAtFirst,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get revealRank => $composableBuilder(
+    column: $table.revealRank,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -3772,6 +3833,11 @@ class $$CardsTableOrderingComposer
     column: $table.releasedAtFirst,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<int> get revealRank => $composableBuilder(
+    column: $table.revealRank,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$CardsTableAnnotationComposer
@@ -3846,6 +3912,11 @@ class $$CardsTableAnnotationComposer
     column: $table.releasedAtFirst,
     builder: (column) => column,
   );
+
+  GeneratedColumn<int> get revealRank => $composableBuilder(
+    column: $table.revealRank,
+    builder: (column) => column,
+  );
 }
 
 class $$CardsTableTableManager
@@ -3892,6 +3963,7 @@ class $$CardsTableTableManager
                 Value<int> legalities = const Value.absent(),
                 Value<String?> preferredPrintId = const Value.absent(),
                 Value<double> releasedAtFirst = const Value.absent(),
+                Value<int?> revealRank = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CardsCompanion(
                 oracleId: oracleId,
@@ -3910,6 +3982,7 @@ class $$CardsTableTableManager
                 legalities: legalities,
                 preferredPrintId: preferredPrintId,
                 releasedAtFirst: releasedAtFirst,
+                revealRank: revealRank,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -3930,6 +4003,7 @@ class $$CardsTableTableManager
                 required int legalities,
                 Value<String?> preferredPrintId = const Value.absent(),
                 required double releasedAtFirst,
+                Value<int?> revealRank = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => CardsCompanion.insert(
                 oracleId: oracleId,
@@ -3948,6 +4022,7 @@ class $$CardsTableTableManager
                 legalities: legalities,
                 preferredPrintId: preferredPrintId,
                 releasedAtFirst: releasedAtFirst,
+                revealRank: revealRank,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

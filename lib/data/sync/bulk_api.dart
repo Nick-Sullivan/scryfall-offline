@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:http/http.dart' as http;
 
@@ -114,4 +115,62 @@ class BulkApi {
       url = Uri.parse(next);
     }
   }
+
+  /// Oracle ids of the cards first printed in the last year, newest reveal
+  /// first. Scryfall publishes no reveal date for most cards; the search
+  /// API's own `order:spoiled` is the only complete source, so this pages
+  /// through it (~16 requests). [pause] spaces them to the search rate limit.
+  Future<List<String>> fetchRevealOrder({
+    Duration pause = const Duration(milliseconds: 550),
+  }) async {
+    final now = DateTime.now().toUtc();
+    final from = DateTime.utc(
+      now.year - 1,
+      now.month,
+      now.day,
+    ).toIso8601String().split('T').first;
+    var url = Uri.https('api.scryfall.com', '/cards/search', {
+      'q': 'date>=$from not:reprint',
+      'order': 'spoiled',
+      'dir': 'desc',
+      'unique': 'cards',
+    });
+    final ids = <String>{};
+    while (true) {
+      var resp = await client.get(url, headers: scryfallHeaders(appVersion));
+      if (resp.statusCode == 429) {
+        final wait = int.tryParse(resp.headers['retry-after'] ?? '');
+        await Future<void>.delayed(
+          wait == null ? pause * 4 : Duration(seconds: wait),
+        );
+        resp = await client.get(url, headers: scryfallHeaders(appVersion));
+      }
+      if (resp.statusCode != 200) {
+        throw http.ClientException(
+          'search endpoint returned HTTP ${resp.statusCode}',
+        );
+      }
+      final page = await _decodeRevealPage(resp.body);
+      ids.addAll(page.ids);
+      if (page.next == null) return ids.toList();
+      url = Uri.parse(page.next!);
+      await Future<void>.delayed(pause);
+    }
+  }
+
+  /// Off the UI isolate: a page is over 1 MB of JSON.
+  static Future<({List<String> ids, String? next})> _decodeRevealPage(
+    String body,
+  ) => Isolate.run(() {
+    final json = jsonDecode(body) as Map<String, dynamic>;
+    return (
+      ids: [
+        for (final c in (json['data'] as List).cast<Map<String, dynamic>>())
+          if (c['oracle_id'] ?? (c['card_faces'] as List?)?.first['oracle_id']
+              case final String id)
+            id,
+      ],
+      next: json['has_more'] == true ? json['next_page'] as String? : null,
+    );
+  });
 }

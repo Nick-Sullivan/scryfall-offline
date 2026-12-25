@@ -58,6 +58,14 @@ class SyncRepository {
         setsCardTotal = await api.fetchSetsCardTotal();
       } catch (_) {}
 
+      // Paged and rate-limited, so it runs alongside the downloads. Like the
+      // fingerprint, a failure must not fail the sync: order:spoiled then
+      // falls back to release dates until the next update.
+      final revealOrder = api
+          .fetchRevealOrder()
+          .timeout(const Duration(minutes: 3))
+          .catchError((_) => const <String>[]);
+
       files.syncDir.createSync(recursive: true);
       final cardsFile = File(
         p.join(
@@ -127,6 +135,7 @@ class SyncRepository {
             bulkUpdatedAt: index.defaultCards.updatedAt,
             rulingsUpdatedAt: index.rulings.updatedAt,
             setsCardTotal: setsCardTotal,
+            revealOrder: await revealOrder,
           ),
           errorsAreFatal: true,
         );

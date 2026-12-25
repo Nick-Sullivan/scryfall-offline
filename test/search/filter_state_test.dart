@@ -121,6 +121,12 @@ void main() {
         const FilterState(sort: 'set', sortAscending: false).toSyntax(),
         'order:set direction:desc',
       );
+      const revealed = FilterState(sort: 'spoiled', sortAscending: false);
+      expect(revealed.toSyntax(), 'order:spoiled direction:desc');
+      expect(
+        FilterState.fromJson(revealed.toJson()).toSyntax(),
+        revealed.toSyntax(),
+      );
     });
 
     test('set code', () {

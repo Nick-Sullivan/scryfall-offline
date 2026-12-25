@@ -100,11 +100,13 @@ class Ingestor {
   }
 
   /// Derived data that needs the full card set: earliest release date,
-  /// preferred (representative) print per card, FTS indexes, statistics.
+  /// preferred (representative) print per card, reveal ranks from
+  /// [revealOrder] (oracle ids, newest reveal first), FTS indexes, statistics.
   Future<void> finalize({
     String? bulkUpdatedAt,
     String? rulingsUpdatedAt,
     int? setsCardTotal,
+    List<String> revealOrder = const [],
   }) async {
     await db.customStatement('''
       UPDATE cards SET released_at_first = COALESCE((
@@ -124,6 +126,15 @@ class Ingestor {
         LIMIT 1
       )
     ''');
+    await db.batch((b) {
+      for (final (i, oracleId) in revealOrder.indexed) {
+        b.update(
+          db.cards,
+          CardsCompanion(revealRank: Value(revealOrder.length - i)),
+          where: (c) => c.oracleId.equals(oracleId),
+        );
+      }
+    });
     await db.rebuildFtsIndexes();
     await db.customStatement('ANALYZE');
 
