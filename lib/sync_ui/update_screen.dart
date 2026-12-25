@@ -40,17 +40,7 @@ class UpdateScreen extends ConsumerWidget {
             const SizedBox(height: 16),
           ],
           if (check.isLoading)
-            const Row(
-              children: [
-                SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
-                SizedBox(width: 8),
-                Text('Checking for updates…'),
-              ],
-            )
+            const _BusyRow('Checking for updates…')
           else if (updateAvailable == false)
             Row(
               children: [
@@ -151,6 +141,25 @@ class UpdateScreen extends ConsumerWidget {
   }
 }
 
+class _BusyRow extends StatelessWidget {
+  final String label;
+
+  const _BusyRow(this.label);
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      const SizedBox(
+        width: 16,
+        height: 16,
+        child: CircularProgressIndicator(strokeWidth: 2),
+      ),
+      const SizedBox(width: 8),
+      Text(label),
+    ],
+  );
+}
+
 class _ImagePackSection extends ConsumerStatefulWidget {
   const _ImagePackSection();
 
@@ -172,7 +181,10 @@ class _ImagePackSectionState extends ConsumerState<_ImagePackSection> {
   Widget build(BuildContext context) {
     final progress = ref.watch(imagePackProvider);
     final running = progress?.running ?? false;
-    final status = ref.watch(imagePackStatusProvider).valueOrNull;
+    final statusAsync = ref.watch(imagePackStatusProvider);
+    // While recounting, the value is the previous (now wrong) count.
+    final counting = statusAsync.isLoading;
+    final status = statusAsync.valueOrNull;
     final downloaded = status?.downloaded ?? 0;
     // (set size, still missing) for the chosen set.
     final (total, missing) = switch (status) {
@@ -222,20 +234,23 @@ class _ImagePackSectionState extends ConsumerState<_ImagePackSection> {
             label: const Text('Stop'),
           ),
         ] else ...[
-          Text(
-            (status?.cardTotal ?? 0) == 0
-                ? 'No card data yet.'
-                : missing == 0
-                ? '$total of $total images downloaded '
-                      '(${_gb(downloaded)}).'
-                : '${total - missing} of $total images downloaded '
-                      '(~${_gb(missing)} to go).',
-          ),
+          if (counting)
+            const _BusyRow('Counting images…')
+          else
+            Text(
+              (status?.cardTotal ?? 0) == 0
+                  ? 'No card data yet.'
+                  : missing == 0
+                  ? '$total of $total images downloaded '
+                        '(${_gb(downloaded)}).'
+                  : '${total - missing} of $total images downloaded '
+                        '(~${_gb(missing)} to go).',
+            ),
           const SizedBox(height: 8),
           Row(
             children: [
               FilledButton.tonalIcon(
-                onPressed: missing == 0
+                onPressed: counting || missing == 0
                     ? null
                     : () => ref
                           .read(imagePackProvider.notifier)

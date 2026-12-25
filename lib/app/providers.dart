@@ -421,7 +421,9 @@ typedef ImagePackStatus = ({
 });
 
 final imagePackStatusProvider = FutureProvider<ImagePackStatus>((ref) async {
-  ref.watch(imagePackProvider); // refresh whenever a download run updates
+  // Recount when a download run starts or ends, not on every progress tick:
+  // counting is slower than the ticks, so it would restart without finishing.
+  ref.watch(imagePackProvider.select((p) => p?.running ?? false));
   await ref.watch(imageMigrationProvider.future);
   final repo = ref.watch(cardRepositoryProvider);
   final stored = await ref.watch(imageStoreProvider).storedIds();
